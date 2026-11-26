@@ -1,0 +1,39 @@
+{
+  "name": "app",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @app/backend --filter @app/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:db": "pnpm --filter @app/backend test:db",
+    "lint": "biome check . && pnpm depcruise",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "depcruise": "pnpm depcruise:backend && pnpm depcruise:web",
+    "depcruise:backend": "depcruise apps/backend/src packages/shared/src --config .dependency-cruiser.backend.cjs",
+    "depcruise:web": "pnpm --filter @app/web exec svelte-kit sync && depcruise apps/web/src --config .dependency-cruiser.web.cjs",
+    "audit": "pnpm audit --prod",
+    "db:generate": "pnpm --filter @app/backend db:generate",
+    "db:migrate": "pnpm --filter @app/backend db:migrate",
+    "cli": "pnpm --filter @app/backend cli"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.9.4",
+    "dependency-cruiser": "^18.9.0",
+    "typescript": "^6.0.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["argon2", "esbuild"],
+    "overrides": {
+      "@esbuild-kit/core-utils>esbuild": "^0.28.1"
+    }
+  },
+  "version": "0.1.0"
+}

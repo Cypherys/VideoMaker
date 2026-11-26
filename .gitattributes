@@ -1,0 +1,5 @@
+# 改行は LF に揃える（シェルスクリプトは Linux のコンテナ・サーバーで実行するため、CRLF だと動かない）
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.ico binary

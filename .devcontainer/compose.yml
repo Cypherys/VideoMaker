@@ -1,0 +1,68 @@
+# Dev Container 用の compose。本番相当の構成（../docker-compose.yml）とは別のプロジェクトとして動く。
+# DB のユーザー名・パスワードは .env.example の値に合わせている（ポートはホストに公開しない）。
+# 変える場合は .devcontainer/.env に同じ名前の変数を書き、ルートの .env の DATABASE_URL も合わせる。
+name: app-dev
+
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ..:/workspaces/app:cached
+      # node_modules はコンテナ内のボリュームに置く。Windows のドライブ（9p）越しに読むと起動が非常に遅いため
+      # （tsx の起動が約 30 秒かかる）。ホストの node_modules とは別物になる
+      - nm-root:/workspaces/app/node_modules
+      - nm-backend:/workspaces/app/apps/backend/node_modules
+      - nm-web:/workspaces/app/apps/web/node_modules
+      - nm-fw-shared:/workspaces/app/framework/packages/shared/node_modules
+      - nm-fw-backend:/workspaces/app/framework/packages/backend/node_modules
+      - nm-fw-web:/workspaces/app/framework/packages/web/node_modules
+      # pnpm のストアをコンテナの作り直しで消さない
+      - pnpm-store:/home/node/.local/share/pnpm
+      # Claude Code の設定・ログイン・会話の履歴をコンテナの作り直しで消さない
+      - claude-config:/home/node/.claude
+    environment:
+      # Windows のドライブをマウントした場合（9p）は変更の通知（inotify）が届かないので、
+      # tsx watch と Vite のファイル監視をポーリングにする。リポジトリを WSL や Linux に置く場合は false でよい
+      CHOKIDAR_USEPOLLING: ${CHOKIDAR_USEPOLLING:-true}
+      CHOKIDAR_INTERVAL: ${CHOKIDAR_INTERVAL:-500}
+      # ~/.claude.json（ホーム直下）も上のボリュームの中に置かせる
+      CLAUDE_CONFIG_DIR: /home/node/.claude
+    # db とネットワークを共有する（127.0.0.1:5432 で db に、ブラウザからは転送された 5173 に接続する）
+    network_mode: service:db
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sleep infinity
+
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-change-me-superuser}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      APP_DB_USER: ${APP_DB_USER:-app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-change-me-app}
+      APP_TEST_DB: ${APP_TEST_DB:-app_test}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ../framework/docker/db/init/01-app-user.sh:/docker-entrypoint-initdb.d/01-app-user.sh:ro
+      - ./db-init/02-test-db.sh:/docker-entrypoint-initdb.d/02-test-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:
+  pnpm-store:
+  claude-config:
+  nm-root:
+  nm-backend:
+  nm-web:
+  nm-fw-shared:
+  nm-fw-backend:
+  nm-fw-web:

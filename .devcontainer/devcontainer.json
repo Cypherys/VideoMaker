@@ -1,0 +1,43 @@
+{
+  // 開発用のコンテナ。Node・pnpm・psql はコンテナの中にだけ入り、ホストには Docker だけが要る。
+  // db は同じ compose の中で起動し、dev は db とネットワークを共有するので 127.0.0.1:5432 で接続できる
+  // （.env.example の DATABASE_URL をそのまま使える）。
+  "name": "app",
+  "dockerComposeFile": "compose.yml",
+  "service": "dev",
+  "runServices": ["dev", "db"],
+  "workspaceFolder": "/workspaces/app",
+  "shutdownAction": "stopCompose",
+  "remoteUser": "node",
+
+  "forwardPorts": [5173, 3000],
+  "portsAttributes": {
+    "5173": { "label": "web (Vite)", "onAutoForward": "notify" },
+    "3000": { "label": "api", "onAutoForward": "silent" },
+    "5432": { "label": "db", "onAutoForward": "ignore" }
+  },
+
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "biomejs.biome",
+        "svelte.svelte-vscode",
+        "vitest.explorer",
+        "ms-playwright.playwright"
+      ],
+      "settings": {
+        "editor.defaultFormatter": "biomejs.biome",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+          "quickfix.biome": "explicit",
+          "source.organizeImports.biome": "explicit"
+        },
+        "[svelte]": { "editor.defaultFormatter": "svelte.svelte-vscode" },
+        "typescript.tsdk": "node_modules/typescript/lib",
+        "files.eol": "\n"
+      }
+    }
+  }
+}

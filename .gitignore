@@ -1,0 +1,21 @@
+node_modules/
+dist/
+build/
+.svelte-kit/
+coverage/
+playwright-report/
+test-results/
+backups/
+# 実行時の保存先だけ。infrastructure/storage（ソース）を除外しないよう、場所を限定する
+/storage/
+/apps/backend/storage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.pnpm-store/
+.devcontainer/.env
+
+# 一時的な退避（コミットしない）
+.split-backup/

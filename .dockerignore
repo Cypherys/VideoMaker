@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/build
+**/.svelte-kit
+**/coverage
+**/playwright-report
+**/test-results
+.git
+.github
+.devcontainer
+backups
+storage
+docs
+.env
+.env.*
+!.env.example
+.split-backup

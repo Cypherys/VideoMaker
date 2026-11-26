@@ -1,0 +1,123 @@
+# 本番相当の構成（8章）。起動: docker compose up -d --build
+# 開発時は docker-compose.dev.yml を重ねて db だけを起動し、api・worker・web はホストで動かす（README 参照）。
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  HOST: 0.0.0.0
+  PORT: "3000"
+  DATABASE_URL: postgres://${APP_DB_USER:-app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}@db:5432/${POSTGRES_DB:-app}
+  STORAGE_DIR: /data/storage
+  MIGRATIONS_DIR: ./drizzle
+  LOG_PRETTY: "false"
+  # 監視のポートは compose の内部ネットワークだけで使う（ports に書かない）
+  METRICS_HOST: 0.0.0.0
+  # nginx の内側で動かすので X-Forwarded-For を使う
+  TRUST_PROXY: "true"
+  APP_BASE_URL: ${COMPOSE_APP_BASE_URL:-http://localhost:8080}
+  ALLOWED_ORIGINS: ${COMPOSE_ALLOWED_ORIGINS:-http://localhost:8080}
+
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      # アプリが使う DB のユーザー（スーパーユーザーにしない、7.3）。docker/db/init で作成する
+      APP_DB_USER: ${APP_DB_USER:-app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./framework/docker/db/init:/docker-entrypoint-initdb.d:ro
+    # ポートはホストに公開しない（compose の内部ネットワークだけで使う）
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    image: app-backend:latest
+    command: ["node", "dist/cli.js", "db:migrate"]
+    env_file: .env
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    logging: *logging
+
+  api:
+    image: app-backend:latest
+    command: ["node", "dist/api.js"]
+    restart: unless-stopped
+    env_file: .env
+    environment: *backend-env
+    volumes:
+      - app-storage:/data/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/api/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    stop_grace_period: 30s
+    logging: *logging
+
+  worker:
+    image: app-backend:latest
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    env_file: .env
+    environment: *backend-env
+    volumes:
+      - app-storage:/data/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # WORKER_SHUTDOWN_TIMEOUT_SECONDS（既定 60 秒）より長くする
+    stop_grace_period: 90s
+    deploy:
+      resources:
+        limits:
+          cpus: "${WORKER_CPUS:-1.0}"
+          memory: ${WORKER_MEMORY:-1g}
+    logging: *logging
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        PUBLIC_APP_NAME: ${PUBLIC_APP_NAME:-App}
+        PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-}
+    restart: unless-stopped
+    # 外部に公開しない（機能仕様で定めがない場合、8章）
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  db-data:
+  app-storage:

@@ -1,0 +1,6 @@
+# 開発用の上書き。db のポートを 127.0.0.1 にだけ公開し、ホストで動かす api・worker・Vite から接続する。
+# 使い方: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
+services:
+  db:
+    ports:
+      - "127.0.0.1:${DEV_DB_PORT:-5432}:5432"

@@ -1,0 +1,49 @@
+{
+  "name": "@app/backend",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./app-type": "./src/controller/app-type.ts"
+  },
+  "files": ["dist", "drizzle"],
+  "scripts": {
+    "dev": "pnpm run --parallel \"/^dev:(api|worker)$/\"",
+    "dev:api": "tsx watch --env-file=../../.env src/main/api.ts",
+    "dev:worker": "tsx watch --env-file=../../.env src/main/worker.ts",
+    "cli": "tsx --env-file=../../.env src/main/cli.ts",
+    "build": "tsup",
+    "start:api": "node dist/api.js",
+    "start:worker": "node dist/worker.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:db": "vitest run --config vitest.db.config.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:push:dev": "drizzle-kit push",
+    "db:migrate": "tsx --env-file=../../.env src/main/cli.ts db:migrate"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@hono/zod-validator": "^0.9.1",
+    "@simplewebauthn/server": "^13.1.1",
+    "argon2": "^0.41.1",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.21",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.13.1",
+    "pg-boss": "^10.1.6",
+    "pino": "^9.6.0",
+    "pino-pretty": "^13.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@app/shared": "workspace:*",
+    "@types/node": "^22.10.7",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.11.10",
+    "drizzle-kit": "^0.31.11",
+    "tsup": "^9.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
+  }
+}
